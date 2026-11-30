@@ -22,6 +22,7 @@ Environment:
 import json
 import os
 import sys
+import time
 import uuid
 
 import psycopg2
@@ -32,6 +33,35 @@ NAMESPACE = uuid.UUID("6f1d0c1e-5a7b-4c39-9d0e-3b8f2a6c4d10")
 def _id(*parts):
     """Stable ids, so re-running updates nothing and inserts nothing new."""
     return str(uuid.uuid5(NAMESPACE, "/".join(parts)))
+
+
+def _connect_when_ready(env):
+    """Connect once AWE has created its tables.
+
+    On a first install AWE (same Helm release) creates its database and tables
+    while this Job already runs: wait for them rather than fail and use up the
+    Job's retries. AWE_WAIT_SECONDS (default 900) bounds the wait.
+    """
+    deadline = time.monotonic() + int(env.get("AWE_WAIT_SECONDS", "900"))
+    while True:
+        try:
+            conn = psycopg2.connect(
+                host=env["AWE_PGHOST"], port=env.get("AWE_PGPORT", "5432"), dbname=env["AWE_PGDATABASE"],
+                user=env.get("AWE_PGUSER"), password=env.get("AWE_PGPASSWORD"),
+            )
+            with conn.cursor() as cur:
+                cur.execute("SELECT to_regclass('public.approver_rule') IS NOT NULL")
+                if cur.fetchone()[0]:
+                    return conn
+            conn.close()
+            reason = "AWE's tables are not created yet"
+        except psycopg2.OperationalError as e:
+            reason = f"AWE database not reachable yet ({str(e).strip().splitlines()[0]})"
+        if time.monotonic() > deadline:
+            print(f"[awe-seed] giving up: {reason}", file=sys.stderr)
+            sys.exit(1)
+        print(f"[awe-seed] waiting: {reason}")
+        time.sleep(10)
 
 
 def main():
@@ -47,10 +77,7 @@ def main():
     ]
     role = env.get("AWE_APPROVER_ROLE", "MASTER_DATA_APPROVER")
     client = env.get("AWE_APPROVER_CLIENT", "master-data")
-    conn = psycopg2.connect(
-        host=env["AWE_PGHOST"], port=env.get("AWE_PGPORT", "5432"), dbname=env["AWE_PGDATABASE"],
-        user=env.get("AWE_PGUSER"), password=env.get("AWE_PGPASSWORD"),
-    )
+    conn = _connect_when_ready(env)
     with conn, conn.cursor() as cur:
         for key, artifact, name in policies:
             pid, sid, rid = _id(key, "policy"), _id(key, "stage", "1"), _id(key, "rule", "1")
