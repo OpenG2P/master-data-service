@@ -1,6 +1,8 @@
 global:
-  masterDataHostname: 'master-data.{{ .Release.Namespace }}.openg2p.org'
-  masterDataUiHostname: 'master-data-ui.{{ .Release.Namespace }}.openg2p.org'
+  # Hostnames follow the registries: the console is the product's name, each
+  # API is <name>-<api>-api.
+  masterDataHostname: 'master-data-staff-api.{{ .Release.Namespace }}.openg2p.org'
+  masterDataUiHostname: 'master-data.{{ .Release.Namespace }}.openg2p.org'
   # Database
   postgresqlHost: commons-postgresql
   # Underscores to follow postgresql conventions
@@ -79,6 +81,7 @@ keycloak-init:
         - clientId: '{{ tpl .Values.global.authClientId $ }}'
           name: OpenG2P Master Data
           redirectUris:
+            - 'https://{{ tpl .Values.global.masterDataUiHostname $ }}/*'
             - 'https://{{ tpl .Values.global.masterDataHostname $ }}/*'
           clientRoles:
             - "MASTER_DATA_ADMIN"
@@ -96,7 +99,7 @@ keycloak-init:
 # staff portal (same pattern as registry-platform/.../files/iam-registration).
 # Post-install/post-upgrade hook Job pushes files/iam-registration/payload.json
 # (permissions + MASTER_DATA_ADMIN role mapping) to IAM. application_mnemonic
-# is global.authClientId; application_url is https://<masterDataHostname>.
+# is global.authClientId; application_url is the console, https://<masterDataUiHostname>.
 # Runs after keycloak-init so the client_secret Secret exists.
 # ---------------------------------------------------------------------------
 iamRegister:
@@ -353,7 +356,7 @@ masterDataAPI:
       # the API or the admin UI is reachable on it).
       istio:
         enabled: false
-        host: 'catalogue.{{ .Release.Namespace }}.openg2p.org'
+        host: 'master-data-public-api.{{ .Release.Namespace }}.openg2p.org'
         # Default: the existing internal gateway, i.e. reachable on the
         # internal network only. Exposing the catalogue to the internet needs a
         # public (internet-facing) Istio gateway named here, and a DNS name /

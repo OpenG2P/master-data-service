@@ -1,8 +1,8 @@
 questions:
 - variable: global.masterDataHostname
-  description: Hostname under which Master Data service will be accessed
+  description: Hostname of the Master Data staff API (master-data-staff-api.<domain>)
   type: string
-  label: Master Data Hostname
+  label: Master Data Staff API Hostname
   group: General
 
 - variable: keycloak-init.enabled
@@ -12,9 +12,9 @@ questions:
   label: Enable Keycloak Init
 
 - variable: global.masterDataUiHostname
-  description: Hostname under which Master Data UI will be accessed
+  description: Hostname of the Master Data console, the screen staff open (master-data.<domain>)
   type: string
-  label: Master Data UI Hostname
+  label: Master Data Console Hostname
   group: General
 
 
@@ -118,7 +118,7 @@ questions:
     - variable: masterDataAPI.catalogue.public.istio.host
       description: "Hostname of the public catalogue."
       type: string
-      default: 'catalogue.{{ .Release.Namespace }}.openg2p.org'
+      default: 'master-data-public-api.{{ .Release.Namespace }}.openg2p.org'
       label: Public Catalogue Hostname
     - variable: masterDataAPI.catalogue.public.istio.gateway
       description: "Istio gateway for the public host. The default 'internal' gateway is reachable on the internal network only; exposing the catalogue to the internet needs a public (internet-facing) gateway."

@@ -45,7 +45,7 @@ SERVERS = [
         "description": "Master Data Service API. The anonymous /public/... routes can also be served on a separate public host.",
         "variables": {
             "host": {
-                "default": "master-data.example.org",
+                "default": "master-data-staff-api.example.org",
                 "description": "Host name of the Master Data Service",
             }
         },

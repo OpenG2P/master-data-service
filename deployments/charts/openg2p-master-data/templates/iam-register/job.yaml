@@ -67,7 +67,7 @@ spec:
             - name: APP_MNEMONIC
               value: {{ tpl .Values.global.authClientId $ | quote }}
             - name: APP_URL
-              value: {{ printf "https://%s" (tpl .Values.global.masterDataHostname $) | quote }}
+              value: {{ printf "https://%s" (tpl .Values.global.masterDataUiHostname $) | quote }}
             - name: APP_DESCRIPTION
               value: {{ tpl (.Values.iamRegister.applicationDescription | default "OpenG2P Master Data") $ | quote }}
             - name: TOKEN_MAX_ATTEMPTS
