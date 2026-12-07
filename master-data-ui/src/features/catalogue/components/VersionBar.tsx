@@ -6,6 +6,7 @@ import { toast } from "react-toastify";
 import Button from "@/components/Button";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { useRbac } from "@/context/RbacContext";
+import { CatalogueApprovalPanel, GEO_ARTIFACT, LIST_ARTIFACT } from "@/features/approval";
 import { errorMessage, useCatalogueApi } from "../api";
 import { useIsMaker } from "../hooks";
 import type { VersionInfo, VersionRef } from "../types";
@@ -66,6 +67,8 @@ interface VersionBarProps {
     editPermission: string;
     publishPermission: string;
     approvalMode?: "permission" | "awe" | null;
+    /** AWE artifact type; Approvals uses the selected version's `approval_ref`. */
+    aweArtifactType?: typeof LIST_ARTIFACT | typeof GEO_ARTIFACT | string | null;
     /** Called after any lifecycle action; `select` is the version to show next. */
     onChanged: (select?: VersionRef) => void;
 }
@@ -92,6 +95,7 @@ export default function VersionBar({
     editPermission,
     publishPermission,
     approvalMode,
+    aweArtifactType,
     onChanged,
 }: VersionBarProps) {
     const t = useTranslations();
@@ -196,9 +200,64 @@ export default function VersionBar({
     const rejectedSelected =
         shownVersion?.status === "REJECTED" && !draft && canEdit ? shownVersion.version_no : undefined;
 
+    const aweRequestId = shownVersion?.approval_ref?.trim() || null;
+    const aweArtifactId = (() => {
+        if (!aweArtifactType || !shownVersion || !aweRequestId) return null;
+        if (aweArtifactType === GEO_ARTIFACT) return `geography:${shownVersion.version_no}`;
+        const listId = subject.list_code;
+        return typeof listId === "string" && listId ? `${listId}:${shownVersion.version_no}` : null;
+    })();
+    const showAweApprovals =
+        approvalMode === "awe" && Boolean(aweRequestId) && Boolean(aweArtifactType) && Boolean(aweArtifactId);
+    const awePending = shownVersion?.status === "SUBMITTED";
+
+    // Keep the same density as published: a short primary pair, then optional extras.
+    const metaFacts: string[] = [];
+    if (shownVersion?.effective_from) {
+        metaFacts.push(`${t("cat_effective_from")}: ${formatDateTime(shownVersion.effective_from)}`);
+    }
+    if (shownVersion?.status === "PUBLISHED") {
+        metaFacts.push(
+            t("cat_published_by_at", {
+                by: personLabel(shownVersion.decided_by, shownVersion.decided_by_name),
+                at: formatDateTime(shownVersion.published_at),
+            }),
+        );
+    } else if (shownVersion?.status === "SUBMITTED") {
+        metaFacts.push(
+            t("cat_submitted_by_at", {
+                by: personLabel(shownVersion.submitted_by, shownVersion.submitted_by_name),
+                at: formatDateTime(shownVersion.submitted_at),
+            }),
+        );
+        if (shownVersion.base_version_no) {
+            metaFacts.push(t("cat_based_on", { no: shownVersion.base_version_no }));
+        }
+    } else if (shownVersion?.status === "DRAFT") {
+        metaFacts.push(
+            t("cat_created_by_at", {
+                by: personLabel(shownVersion.created_by, shownVersion.created_by_name),
+                at: formatDateTime(shownVersion.created_at),
+            }),
+        );
+        if (shownVersion.base_version_no) {
+            metaFacts.push(t("cat_based_on", { no: shownVersion.base_version_no }));
+        }
+    } else if (shownVersion?.status === "REJECTED") {
+        metaFacts.push(
+            t("cat_rejected_by_at", {
+                by: personLabel(shownVersion.decided_by, shownVersion.decided_by_name),
+                at: formatDateTime(shownVersion.decided_at),
+            }),
+        );
+        if (shownVersion.base_version_no) {
+            metaFacts.push(t("cat_based_on", { no: shownVersion.base_version_no }));
+        }
+    }
+
     return (
         <div className="bg-white rounded-[10px] px-5 py-4 shadow-sm space-y-3">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
                 <label className="flex items-center gap-2 text-[14px] font-semibold text-black">
                     {t("cat_version")}
                     <select
@@ -229,58 +288,7 @@ export default function VersionBar({
                     </select>
                 </label>
 
-                {shownVersion ? (
-                    <div className="flex flex-wrap items-center gap-2 text-[13px] text-gray-600">
-                        <span className="font-semibold text-black">v{shownVersion.version_no}</span>
-                        <StatusBadge
-                            status={shownVersion.status}
-                            label={t(`cat_status_${shownVersion.status}`)}
-                        />
-                        {shownVersion.is_latest ? <StatusBadge status="LATEST" label={t("cat_in_effect")} /> : null}
-                        {shownVersion.effective_from ? (
-                            <span>
-                                {t("cat_effective_from")}: {formatDateTime(shownVersion.effective_from)}
-                            </span>
-                        ) : null}
-                        {shownVersion.status === "PUBLISHED" ? (
-                            <span>
-                                {t("cat_published_by_at", {
-                                    by: personLabel(shownVersion.decided_by, shownVersion.decided_by_name),
-                                    at: formatDateTime(shownVersion.published_at),
-                                })}
-                            </span>
-                        ) : null}
-                        {shownVersion.status === "DRAFT" || shownVersion.status === "SUBMITTED" ? (
-                            <span>
-                                {t("cat_created_by_at", {
-                                    by: personLabel(shownVersion.created_by, shownVersion.created_by_name),
-                                    at: formatDateTime(shownVersion.created_at),
-                                })}
-                                {shownVersion.base_version_no
-                                    ? ` · ${t("cat_based_on", { no: shownVersion.base_version_no })}`
-                                    : ""}
-                            </span>
-                        ) : null}
-                        {shownVersion.status === "SUBMITTED" ? (
-                            <span>
-                                {t("cat_submitted_by_at", {
-                                    by: personLabel(shownVersion.submitted_by, shownVersion.submitted_by_name),
-                                    at: formatDateTime(shownVersion.submitted_at),
-                                })}
-                            </span>
-                        ) : null}
-                        {shownVersion.status === "REJECTED" ? (
-                            <span>
-                                {t("cat_rejected_by_at", {
-                                    by: personLabel(shownVersion.decided_by, shownVersion.decided_by_name),
-                                    at: formatDateTime(shownVersion.decided_at),
-                                })}
-                            </span>
-                        ) : null}
-                    </div>
-                ) : null}
-
-                <div className="ml-auto flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     {!draft && canEdit ? (
                         <Button variant="warning" onClick={() => setPending({ kind: "create" })}>
                             {t("cat_open_draft")}
@@ -327,29 +335,88 @@ export default function VersionBar({
                 </div>
             </div>
 
+            {shownVersion ? (
+                <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-[15px] font-semibold text-black">v{shownVersion.version_no}</span>
+                        <StatusBadge
+                            status={shownVersion.status}
+                            label={t(`cat_status_${shownVersion.status}`)}
+                        />
+                        {shownVersion.is_latest ? (
+                            <StatusBadge status="LATEST" label={t("cat_in_effect")} />
+                        ) : null}
+                    </div>
+                    {metaFacts.length > 0 ? (
+                        <p className="text-[14px] text-gray-700">
+                            {metaFacts.map((fact, i) => (
+                                <span key={fact}>
+                                    {i > 0 ? <span className="mx-2 text-gray-300">·</span> : null}
+                                    {fact}
+                                </span>
+                            ))}
+                        </p>
+                    ) : null}
+                </div>
+            ) : null}
+
             {!draft && canEdit ? (
-                <p className="text-[13px] text-gray-600">
+                <p className="text-[14px] text-gray-600">
                     {latest ? t("cat_open_draft_hint", { no: latest.version_no }) : t("cat_open_draft_hint_first")}
                 </p>
             ) : null}
-            {draft?.status === "SUBMITTED" ? (
-                <p className="rounded bg-amber-50 px-3 py-2 text-[13px] text-amber-800">
-                    {approvalMode === "awe"
-                        ? t("cat_awaiting_awe", { ref: draft.approval_ref || "—" })
-                        : showDecide && maker
-                          ? t("cat_maker_cannot_approve")
-                          : t("cat_awaiting_approval")}
+            {draft?.status === "SUBMITTED" && approvalMode !== "awe" ? (
+                <p className="rounded bg-amber-50 px-3 py-2 text-[14px] text-amber-800">
+                    {showDecide && maker ? t("cat_maker_cannot_approve") : t("cat_awaiting_approval")}
                 </p>
             ) : null}
-            {shownVersion?.change_note ? (
-                <p className="text-[13px] text-gray-600">
-                    <span className="font-semibold">{t("cat_change_note")}:</span> {shownVersion.change_note}
-                </p>
+            {showAweApprovals && awePending && aweRequestId && aweArtifactType && aweArtifactId ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded bg-amber-50 px-3 py-2.5">
+                    <p className="text-[14px] text-amber-800">{t("cat_awaiting_awe")}</p>
+                    <CatalogueApprovalPanel
+                        requestId={aweRequestId}
+                        artifactType={aweArtifactType}
+                        artifactId={aweArtifactId}
+                        publishPermission={publishPermission}
+                        isPending
+                        onChanged={() => onChanged()}
+                    />
+                </div>
             ) : null}
-            {shownVersion?.decision_note ? (
-                <p className="text-[13px] text-gray-600">
-                    <span className="font-semibold">{t("cat_decision_note")}:</span> {shownVersion.decision_note}
-                </p>
+            {(shownVersion?.change_note ||
+                shownVersion?.decision_note ||
+                (showAweApprovals && !awePending)) ? (
+                <div className="flex flex-wrap items-start justify-between gap-3 border-t border-gray-100 pt-3">
+                    <div className="min-w-0 space-y-1 text-[14px] text-gray-700">
+                        {shownVersion?.change_note ? (
+                            <p>
+                                <span className="font-semibold text-black">{t("cat_change_note")}:</span>{" "}
+                                {shownVersion.change_note}
+                            </p>
+                        ) : null}
+                        {shownVersion?.decision_note ? (
+                            <p>
+                                <span className="font-semibold text-black">{t("cat_decision_note")}:</span>{" "}
+                                {shownVersion.decision_note}
+                            </p>
+                        ) : null}
+                    </div>
+                    {showAweApprovals &&
+                    !awePending &&
+                    aweRequestId &&
+                    aweArtifactType &&
+                    aweArtifactId ? (
+                        <CatalogueApprovalPanel
+                            requestId={aweRequestId}
+                            artifactType={aweArtifactType}
+                            artifactId={aweArtifactId}
+                            publishPermission={publishPermission}
+                            isPending={false}
+                            history
+                            onChanged={() => onChanged()}
+                        />
+                    ) : null}
+                </div>
             ) : null}
 
             {pending ? (

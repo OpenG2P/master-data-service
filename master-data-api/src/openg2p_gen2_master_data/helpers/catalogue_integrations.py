@@ -278,7 +278,7 @@ def sign_awe_webhook(secret: str, timestamp: int, body: bytes) -> str:
 
 
 class CatalogueAweHelper(BaseService):
-    """Minimal async AWE client: create and cancel approval requests.
+    """Async AWE client: create/cancel requests, list tasks, submit decisions.
 
     Mirrors registry-platform's ``AweHelper``: the caller's bearer token is
     forwarded, the request carries a callback URL and the id of the HMAC secret
@@ -314,6 +314,28 @@ class CatalogueAweHelper(BaseService):
             code, message = "AWE-UNKNOWN", response.text
         raise AweClientError(response.status_code, code, str(message))
 
+    @staticmethod
+    def _normalize_paged_tasks(
+        result: Any,
+        *,
+        page: int,
+        page_size: int,
+    ) -> Dict[str, Any]:
+        """Coerce AWE task list responses into a paginated envelope."""
+        if isinstance(result, dict):
+            return result
+        if isinstance(result, list):
+            total = len(result)
+            pages = (total + page_size - 1) // page_size if total and page_size else 1
+            return {
+                "items": result,
+                "total": total,
+                "page": page,
+                "page_size": page_size,
+                "pages": pages,
+            }
+        return {"items": [], "total": 0, "page": page, "page_size": page_size, "pages": 1}
+
     async def create_request(
         self,
         token: str,
@@ -347,6 +369,48 @@ class CatalogueAweHelper(BaseService):
         async with self._client(token) as client:
             response = await client.post(f"/v1/awe/requests/{request_id}/cancel", json={"reason": reason})
         self._raise_for_error(response)
+
+    async def list_tasks_for_request(
+        self,
+        token: str,
+        *,
+        request_id: str,
+        page_size: int = 100,
+    ) -> Dict[str, Any]:
+        """Return every task for a request (all assignees, all statuses)."""
+        page = 1
+        params: Dict[str, Any] = {
+            "assignee": "*",
+            "request_id": request_id,
+            "page": page,
+            "page_size": page_size,
+        }
+        async with self._client(token) as client:
+            response = await client.get("/v1/awe/tasks", params=params)
+        self._raise_for_error(response)
+        return self._normalize_paged_tasks(response.json(), page=page, page_size=page_size)
+
+    async def submit_decision(
+        self,
+        token: str,
+        task_id: str,
+        *,
+        action: str,
+        comment: Optional[str] = None,
+        attachments_ref: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Record an approve / reject / abstain decision on a task."""
+        if action not in {"approve", "reject", "abstain"}:
+            raise ValueError(f"action must be one of 'approve', 'reject', 'abstain'; got {action!r}")
+        payload: Dict[str, Any] = {"action": action}
+        if comment is not None:
+            payload["comment"] = comment
+        if attachments_ref is not None:
+            payload["attachments_ref"] = attachments_ref
+        async with self._client(token) as client:
+            response = await client.post(f"/v1/awe/tasks/{task_id}/decision", json=payload)
+        self._raise_for_error(response)
+        return response.json()
 
 
 # ---------------------------------------------------------------------------

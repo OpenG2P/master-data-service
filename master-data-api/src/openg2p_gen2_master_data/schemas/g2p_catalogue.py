@@ -779,3 +779,33 @@ class AweWebhookResponse(BaseModel):
     event_id: str
     applied: bool
     message: str = "ok"
+
+
+class ListAweTasksPayload(BaseModel):
+    """JWT: list AWE tasks for a catalogue draft's ``approval_ref``."""
+
+    request_id: str
+
+
+class ListAweTasksResponsePayload(BaseModel):
+    items: List[Any] = []
+    total: int = 0
+    page: int = 1
+    page_size: int = 100
+    pages: int = 1
+
+
+class SubmitAweTaskDecisionPayload(BaseModel):
+    """JWT: approve/reject an AWE task for a SUBMITTED catalogue draft."""
+
+    task_id: str
+    action: str = Field(description="approve, reject, or abstain")
+    comment: Optional[str] = None
+    attachments_ref: Optional[str] = None
+    artifact_id: str
+    artifact_type: str
+    current_stage: int = Field(ge=1)
+
+
+class SubmitAweTaskDecisionResponsePayload(BaseModel):
+    decision: Any = None

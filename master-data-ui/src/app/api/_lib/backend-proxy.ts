@@ -26,6 +26,12 @@ const errorCodeMap: Record<string, number> = {
 	"G2P-AUT-404": 404, // Authentication Not Found
 	"G2P-REQ-405": 405, // Method Not Allowed
 	"G2P-REQ-500": 500, // Internal Server Error
+	"G2P-CAT-400": 400,
+	"G2P-CAT-403": 403,
+	"G2P-CAT-404": 404,
+	"G2P-CAT-409": 409,
+	"G2P-CAT-500": 500,
+	"G2P-CAT-502": 502,
 };
 
 

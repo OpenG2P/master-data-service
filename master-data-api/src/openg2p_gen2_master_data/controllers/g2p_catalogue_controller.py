@@ -17,10 +17,9 @@ from openg2p_fastapi_common.schemas import (
 from pydantic import BaseModel
 
 from ..config import Settings
-from ..helpers.catalogue_integrations import AweWebhookSignatureError, BoundaryStore, approval_mode
+from ..helpers.catalogue_integrations import BoundaryStore, approval_mode
 from ..helpers.data_policy_request_helper import get_data_policies
 from ..schemas.g2p_catalogue import (
-    AweWebhookResponse,
     CatalogueConfigResponsePayload,
     CatalogueRequest,
     CatalogueResponse,
@@ -95,7 +94,6 @@ from ..schemas.g2p_catalogue import (
     VersionSelector,
 )
 from ..services import (
-    G2PCatalogueAweCallbackService,
     G2PCatalogueFeedService,
     G2PCatalogueGeoService,
     G2PCatalogueListService,
@@ -155,29 +153,10 @@ class G2PCatalogueController(BaseController):
         self.geo = G2PCatalogueGeoService.get_component()
         self.releases = G2PCatalogueReleaseService.get_component()
         self.feed = G2PCatalogueFeedService.get_component()
-        self.awe = G2PCatalogueAweCallbackService.get_component()
         self._register_lists()
         self._register_geo()
         self._register_releases()
         self._register_feed()
-        self.router.add_api_route(
-            "/awe/callback",
-            self.awe_callback,
-            methods=["POST"],
-            response_model=AweWebhookResponse,
-            tags=[TAG_LISTS, TAG_GEO],
-            summary="AWE decision callback",
-            description=(
-                "Called by the Approval Workflow Engine (awe mode). Authenticated by HMAC, not JWT: "
-                '`X-Approval-Signature: sha256=HMAC_SHA256(secret, "<X-Approval-Timestamp>." + body)`, '
-                "with `X-Approval-Timestamp` (unix seconds) and `X-Approval-Event-Id`. Body: AWE WebhookEvent "
-                "(`event_id, event_type, request_id, artifact_type, artifact_id, status, stage_order, actor, "
-                "occurred_at`). `request_approved` publishes the submitted version "
-                "(artifact `master_data.list_version` `<list_id>:<version_no>`, or `master_data.geo_version` "
-                "`geography:<version_no>`); `request_rejected` / `request_cancelled` reject it. Idempotent on "
-                "event_id. 401 on a bad signature, 422 when the event cannot be applied."
-            ),
-        )
 
     # ------------------------------------------------------------------
     # Envelope plumbing
@@ -1136,35 +1115,3 @@ class G2PCatalogueController(BaseController):
             "geography version currently in effect and whether the anonymous /public catalogue is enabled "
             "(with its base URL).",
         )
-
-    # ------------------------------------------------------------------
-    # AWE callback (HMAC, no JWT)
-    # ------------------------------------------------------------------
-
-    async def awe_callback(self, request: Request):
-        raw = await request.body()
-        try:
-            result = await self.awe.handle(
-                raw_body=raw,
-                signature_header=request.headers.get("X-Approval-Signature"),
-                timestamp_header=request.headers.get("X-Approval-Timestamp"),
-                header_event_id=request.headers.get("X-Approval-Event-Id"),
-            )
-            return AweWebhookResponse(**result)
-        except AweWebhookSignatureError as exc:
-            _logger.warning("AWE callback signature rejected: %s", exc)
-            return Response(
-                content='{"detail":"invalid signature"}', status_code=401, media_type="application/json"
-            )
-        except CatalogueError as exc:
-            _logger.error("AWE callback could not be applied: %s", exc.message)
-            return Response(
-                content='{"detail":"webhook processing failed"}',
-                status_code=422,
-                media_type="application/json",
-            )
-        except Exception:
-            _logger.exception("Unexpected error handling the AWE callback")
-            return Response(
-                content='{"detail":"internal error"}', status_code=500, media_type="application/json"
-            )
