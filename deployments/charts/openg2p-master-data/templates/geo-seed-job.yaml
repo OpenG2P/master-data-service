@@ -179,20 +179,20 @@ spec:
                  Without this the hierarchy still loads; only the map layer is
                  missing. */}}
             - name: S3_ENDPOINT
-              value: {{ .Values.geoSeed.objectStore.endpoint | quote }}
+              value: {{ tpl .Values.geoSeed.objectStore.endpoint $ | quote }}
             - name: S3_BUCKET
               value: {{ .Values.geoSeed.objectStore.bucket | quote }}
             - name: BOUNDARY_BASE_URL
-              value: {{ .Values.geoSeed.objectStore.publicBaseUrl | default .Values.geoSeed.objectStore.endpoint | quote }}
+              value: {{ tpl (.Values.geoSeed.objectStore.publicBaseUrl | default .Values.geoSeed.objectStore.endpoint) $ | quote }}
             - name: S3_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.geoSeed.objectStore.existingSecret | quote }}
+                  name: {{ tpl .Values.geoSeed.objectStore.existingSecret $ | quote }}
                   key: {{ .Values.geoSeed.objectStore.accessKeyKey | quote }}
             - name: S3_SECRET_KEY
               valueFrom:
                 secretKeyRef:
-                  name: {{ .Values.geoSeed.objectStore.existingSecret | quote }}
+                  name: {{ tpl .Values.geoSeed.objectStore.existingSecret $ | quote }}
                   key: {{ .Values.geoSeed.objectStore.secretKeyKey | quote }}
             {{- end }}
           resources: {{- toYaml .Values.geoSeed.resources | nindent 12 }}

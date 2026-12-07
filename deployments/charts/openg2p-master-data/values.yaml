@@ -4,6 +4,10 @@ global:
   masterDataHostname: 'master-data-staff-api.{{ .Release.Namespace }}.openg2p.org'
   masterDataUiHostname: 'master-data.{{ .Release.Namespace }}.openg2p.org'
   # Database
+  # Commons object store. Literals: this release is not named commons.
+  s3ServiceName: commons-garage
+  s3Port: "3900"
+  s3Secret: commons-s3
   postgresqlHost: commons-postgresql
   # Underscores to follow postgresql conventions
   # The complicated logic below is just to ensure that when chart is installed
@@ -227,7 +231,7 @@ masterDataAPI:
     MASTER_DATA_API_AWE_CALLBACK_URL: '{{ tpl .Values.catalogue.awe.callbackUrl $ }}'
     MASTER_DATA_API_AWE_CALLBACK_SECRET_ID: '{{ tpl .Values.catalogue.awe.callbackSecretId $ }}'
     MASTER_DATA_API_AWE_WEBHOOK_TIMESTAMP_TOLERANCE_SECONDS: '{{ .Values.catalogue.awe.timestampToleranceSeconds }}'
-    MASTER_DATA_API_BOUNDARY_S3_ENDPOINT: '{{ .Values.catalogue.boundaryStore.endpoint }}'
+    MASTER_DATA_API_BOUNDARY_S3_ENDPOINT: 'http://{{ .Values.global.s3ServiceName }}:{{ .Values.global.s3Port }}'
     MASTER_DATA_API_BOUNDARY_S3_BUCKET: '{{ .Values.catalogue.boundaryStore.bucket }}'
     MASTER_DATA_API_BOUNDARY_PUBLIC_BASE_URL: '{{ tpl .Values.catalogue.boundaryStore.publicBaseUrl $ }}'
     # Public catalogue (see masterDataAPI.catalogue.public below).
@@ -255,12 +259,12 @@ masterDataAPI:
     # callbacks rejected) when these Secrets do not exist.
     MASTER_DATA_API_BOUNDARY_S3_ACCESS_KEY:
       secretKeyRef:
-        name: '{{ .Values.catalogue.boundaryStore.existingSecret }}'
+        name: '{{ .Values.global.s3Secret }}'
         key: '{{ .Values.catalogue.boundaryStore.accessKeyKey }}'
         optional: true
     MASTER_DATA_API_BOUNDARY_S3_SECRET_KEY:
       secretKeyRef:
-        name: '{{ .Values.catalogue.boundaryStore.existingSecret }}'
+        name: '{{ .Values.global.s3Secret }}'
         key: '{{ .Values.catalogue.boundaryStore.secretKeyKey }}'
         optional: true
     MASTER_DATA_API_AWE_CALLBACK_HMAC_SECRET:
@@ -324,10 +328,10 @@ masterDataAPI:
     # geo/<country>/v<version>/<level>.geojson). Same store the geo-seed Job
     # uploads to (geoSeed.objectStore) — keep the two in step.
     boundaryStore:
-      endpoint: http://commons-minio:9000
+      endpoint: 'http://{{ .Values.global.s3ServiceName }}:{{ .Values.global.s3Port }}'
       bucket: openg2p-geo
       publicBaseUrl: ""
-      existingSecret: commons-minio
+      existingSecret: '{{ .Values.global.s3Secret }}'
       accessKeyKey: root-user
       secretKeyKey: root-password
     # Public catalogue: anonymous, read-only GET /public/... (DCAT JSON-LD at
@@ -602,11 +606,11 @@ geoSeed:
   # geography version). Keep in step with masterDataAPI.catalogue.boundaryStore.
   # An empty endpoint skips the upload; the hierarchy still loads.
   objectStore:
-    endpoint: http://commons-minio:9000
+    endpoint: 'http://{{ .Values.global.s3ServiceName }}:{{ .Values.global.s3Port }}'
     bucket: openg2p-geo
     # Browser-reachable base URL, when it differs from the in-cluster endpoint.
     publicBaseUrl: ""
-    existingSecret: commons-minio
+    existingSecret: '{{ .Values.global.s3Secret }}'
     accessKeyKey: root-user
     secretKeyKey: root-password
   resources:
