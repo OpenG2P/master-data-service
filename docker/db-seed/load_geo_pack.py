@@ -1115,7 +1115,7 @@ def main():
                         "pack manifest)")
     p.add_argument("--db", default=os.environ.get("MDS_DB", "master_data"))
     p.add_argument("--s3-endpoint", default=os.environ.get("S3_ENDPOINT"),
-                   help="e.g. http://commons-minio:9000; omit to skip uploading")
+                   help="e.g. http://commons-garage:3900; omit to skip uploading")
     p.add_argument("--s3-bucket", default=os.environ.get("S3_BUCKET", "openg2p-geo"))
     p.add_argument("--boundary-base-url", default=os.environ.get("BOUNDARY_BASE_URL"),
                    help="public base URL boundaries are served from")
