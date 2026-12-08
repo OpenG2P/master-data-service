@@ -101,8 +101,8 @@
         "tags": [
           "/geo"
         ],
-        "summary": "Units of a geography level (current published version)",
-        "description": "Units of `level_id`, optionally only the children of `parent_level_value_id`, from the geography version in effect. Data policies filter the result. For other versions use /catalogue/get_geo_units. Cached per worker. Permission: any authenticated caller.",
+        "summary": "Units of a geography level",
+        "description": "Units of `level_id`, optionally only the children of `parent_level_value_id`. Omit `version`, `as_of`, and `release` for the geography in effect. Pass one of them to read another version (a number, \"latest\", \"draft\", a date/time, or a catalogue release). Data policies filter the result. Cached per worker. Permission: any authenticated caller.",
         "operationId": "get_geo_level_values_geo_get_geo_level_values_post",
         "requestBody": {
           "content": {
@@ -758,7 +758,7 @@
           "/attributes"
         ],
         "summary": "Entries of datasets (current published version)",
-        "description": "Values of the current published version (active values only). `list_versions` (additive) maps each attribute_id returned to that version. For other versions use /catalogue/get_list_values. ATTRIBUTE data policies filter the result. Cached per worker. Permission: any authenticated caller.",
+        "description": "Values of the current published version (active values only). Pass one of `version`, `as_of`, or `release` with `attribute_id` to read another version; the response shape stays `attribute_values` with `value_display`. `list_versions` maps each attribute_id to the version the values came from. ATTRIBUTE data policies filter the result. Cached per worker. Permission: any authenticated caller.",
         "operationId": "get_attribute_values_attributes_get_attribute_values_post",
         "requestBody": {
           "content": {
@@ -5060,12 +5060,177 @@
         }
       }
     },
+    "/catalogue/awe/list_tasks_for_request": {
+      "post": {
+        "tags": [
+          "/catalogue \u2014 AWE",
+          "/catalogue \u2014 AWE"
+        ],
+        "summary": "List AWE tasks for a catalogue approval request",
+        "description": "``request_id`` must be ``approval_ref`` on a list or geo version (open or closed). Forwards to AWE with the caller's bearer token so stages remain visible after publish.\n\nPermission: any authenticated caller.",
+        "operationId": "list_tasks_for_request_catalogue_awe_list_tasks_for_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueRequest_ListAweTasksPayload_"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueResponse_ListAweTasksResponsePayload_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/catalogue/awe/submit_task_decision": {
+      "post": {
+        "tags": [
+          "/catalogue \u2014 AWE",
+          "/catalogue \u2014 AWE"
+        ],
+        "summary": "Submit an AWE task decision for a catalogue draft",
+        "description": "Forwards to AWE ``POST /v1/awe/tasks/{task_id}/decision`` after checking the catalogue artifact is still SUBMITTED. ``artifact_type`` is ``master_data.list_version`` or ``master_data.geo_version``. AWE enforces assignee.\n\nPermission: any authenticated caller.",
+        "operationId": "submit_task_decision_catalogue_awe_submit_task_decision_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CatalogueRequest_SubmitAweTaskDecisionPayload_"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogueResponse_SubmitAweTaskDecisionResponsePayload_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/catalogue/awe/callback": {
       "post": {
         "tags": [
-          "/catalogue",
-          "/catalogue \u2014 datasets",
-          "/catalogue \u2014 geography"
+          "/catalogue \u2014 AWE",
+          "/catalogue \u2014 AWE"
         ],
         "summary": "AWE decision callback",
         "description": "Called by the Approval Workflow Engine (awe mode). Authenticated by HMAC, not JWT: `X-Approval-Signature: sha256=HMAC_SHA256(secret, \"<X-Approval-Timestamp>.\" + body)`, with `X-Approval-Timestamp` (unix seconds) and `X-Approval-Event-Id`. Body: AWE WebhookEvent (`event_id, event_type, request_id, artifact_type, artifact_id, status, stage_order, actor, occurred_at`). `request_approved` publishes the submitted version (artifact `master_data.list_version` `<list_id>:<version_no>`, or `master_data.geo_version` `geography:<version_no>`); `request_rejected` / `request_cancelled` reject it. Idempotent on event_id. 401 on a bad signature, 422 when the event cannot be applied.",
@@ -7502,6 +7667,18 @@
               }
             ],
             "title": "Sort Order"
+          },
+          "attributes": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attributes"
           }
         },
         "type": "object",
@@ -8089,6 +8266,28 @@
         ],
         "title": "CatalogueRequestBody[GetSampleIndividualsPayload]"
       },
+      "CatalogueRequestBody_ListAweTasksPayload_": {
+        "properties": {
+          "pagination_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/G2PPaginationRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_payload": {
+            "$ref": "#/components/schemas/ListAweTasksPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_payload"
+        ],
+        "title": "CatalogueRequestBody[ListAweTasksPayload]"
+      },
       "CatalogueRequestBody_ListRef_": {
         "properties": {
           "pagination_request": {
@@ -8220,6 +8419,28 @@
           "request_payload"
         ],
         "title": "CatalogueRequestBody[SetReleaseMembersPayload]"
+      },
+      "CatalogueRequestBody_SubmitAweTaskDecisionPayload_": {
+        "properties": {
+          "pagination_request": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/G2PPaginationRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "request_payload": {
+            "$ref": "#/components/schemas/SubmitAweTaskDecisionPayload"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_payload"
+        ],
+        "title": "CatalogueRequestBody[SubmitAweTaskDecisionPayload]"
       },
       "CatalogueRequestBody_SubmitDraftPayload_": {
         "properties": {
@@ -8793,6 +9014,22 @@
         ],
         "title": "CatalogueRequest[GetSampleIndividualsPayload]"
       },
+      "CatalogueRequest_ListAweTasksPayload_": {
+        "properties": {
+          "request_header": {
+            "$ref": "#/components/schemas/G2PRequestHeader"
+          },
+          "request_body": {
+            "$ref": "#/components/schemas/CatalogueRequestBody_ListAweTasksPayload_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_header",
+          "request_body"
+        ],
+        "title": "CatalogueRequest[ListAweTasksPayload]"
+      },
       "CatalogueRequest_ListRef_": {
         "properties": {
           "request_header": {
@@ -8888,6 +9125,22 @@
           "request_body"
         ],
         "title": "CatalogueRequest[SetReleaseMembersPayload]"
+      },
+      "CatalogueRequest_SubmitAweTaskDecisionPayload_": {
+        "properties": {
+          "request_header": {
+            "$ref": "#/components/schemas/G2PRequestHeader"
+          },
+          "request_body": {
+            "$ref": "#/components/schemas/CatalogueRequestBody_SubmitAweTaskDecisionPayload_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_header",
+          "request_body"
+        ],
+        "title": "CatalogueRequest[SubmitAweTaskDecisionPayload]"
       },
       "CatalogueRequest_SubmitDraftPayload_": {
         "properties": {
@@ -9725,6 +9978,32 @@
         "type": "object",
         "title": "CatalogueResponseBody[ListAndDraftResponsePayload]"
       },
+      "CatalogueResponseBody_ListAweTasksResponsePayload_": {
+        "properties": {
+          "pagination_response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/G2PPaginationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response_payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListAweTasksResponsePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "CatalogueResponseBody[ListAweTasksResponsePayload]"
+      },
       "CatalogueResponseBody_RecordGeoChangeResponsePayload_": {
         "properties": {
           "pagination_response": {
@@ -9802,6 +10081,32 @@
         },
         "type": "object",
         "title": "CatalogueResponseBody[RetireDraftValuesResponsePayload]"
+      },
+      "CatalogueResponseBody_SubmitAweTaskDecisionResponsePayload_": {
+        "properties": {
+          "pagination_response": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/G2PPaginationResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "response_payload": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubmitAweTaskDecisionResponsePayload"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "CatalogueResponseBody[SubmitAweTaskDecisionResponsePayload]"
       },
       "CatalogueResponseBody_UploadDraftBoundaryResponsePayload_": {
         "properties": {
@@ -10323,6 +10628,22 @@
         ],
         "title": "CatalogueResponse[ListAndDraftResponsePayload]"
       },
+      "CatalogueResponse_ListAweTasksResponsePayload_": {
+        "properties": {
+          "response_header": {
+            "$ref": "#/components/schemas/G2PResponseHeader"
+          },
+          "response_body": {
+            "$ref": "#/components/schemas/CatalogueResponseBody_ListAweTasksResponsePayload_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "response_header",
+          "response_body"
+        ],
+        "title": "CatalogueResponse[ListAweTasksResponsePayload]"
+      },
       "CatalogueResponse_RecordGeoChangeResponsePayload_": {
         "properties": {
           "response_header": {
@@ -10370,6 +10691,22 @@
           "response_body"
         ],
         "title": "CatalogueResponse[RetireDraftValuesResponsePayload]"
+      },
+      "CatalogueResponse_SubmitAweTaskDecisionResponsePayload_": {
+        "properties": {
+          "response_header": {
+            "$ref": "#/components/schemas/G2PResponseHeader"
+          },
+          "response_body": {
+            "$ref": "#/components/schemas/CatalogueResponseBody_SubmitAweTaskDecisionResponsePayload_"
+          }
+        },
+        "type": "object",
+        "required": [
+          "response_header",
+          "response_body"
+        ],
+        "title": "CatalogueResponse[SubmitAweTaskDecisionResponsePayload]"
       },
       "CatalogueResponse_UploadDraftBoundaryResponsePayload_": {
         "properties": {
@@ -12696,12 +13033,88 @@
             ],
             "title": "Attribute Id",
             "description": "Code-list id. When set, returns all values for that attribute."
+          },
+          "parent_value_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Value Id",
+            "description": "When set, only children of this value. Use an empty string for roots."
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Q",
+            "description": "Case-insensitive match on value_display and value_code."
+          },
+          "include_inactive": {
+            "type": "boolean",
+            "title": "Include Inactive",
+            "description": "Published rows are active only. With a version selector, true also returns retired entries.",
+            "default": false
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "latest",
+                  "draft"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Version number, \"latest\", or \"draft\". Omit for the published version in effect. Give at most one of version, as_of, release. Requires attribute_id."
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Published version in effect at this date/time. Requires attribute_id."
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release",
+            "description": "Version pinned by this catalogue release. Requires attribute_id."
           }
         },
         "type": "object",
         "title": "GetAttributeValuesRequestPayload",
         "example": {
-          "attribute_id": "string"
+          "attribute_id": "IFSC_DIRECTORY",
+          "parent_value_id": "HDFC",
+          "q": "Fort"
         }
       },
       "GetAttributeValuesResponse": {
@@ -13288,6 +13701,50 @@
               }
             ],
             "title": "Parent Level Value Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string",
+                "enum": [
+                  "latest",
+                  "draft"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version",
+            "description": "Version number, \"latest\", or \"draft\". Omit for the published geography in effect. Give at most one of version, as_of, release."
+          },
+          "as_of": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "As Of",
+            "description": "Published geography version in effect at this date/time."
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Release",
+            "description": "Geography version pinned by this catalogue release."
           }
         },
         "type": "object",
@@ -14256,6 +14713,52 @@
           "list"
         ],
         "title": "ListAndDraftResponsePayload"
+      },
+      "ListAweTasksPayload": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id"
+        ],
+        "title": "ListAweTasksPayload",
+        "description": "JWT: list AWE tasks for a catalogue draft's ``approval_ref``."
+      },
+      "ListAweTasksResponsePayload": {
+        "properties": {
+          "items": {
+            "items": {},
+            "type": "array",
+            "title": "Items",
+            "default": []
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "default": 0
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page",
+            "default": 1
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size",
+            "default": 100
+          },
+          "pages": {
+            "type": "integer",
+            "title": "Pages",
+            "default": 1
+          }
+        },
+        "type": "object",
+        "title": "ListAweTasksResponsePayload"
       },
       "ListRef": {
         "properties": {
@@ -15443,6 +15946,73 @@
           "release_code"
         ],
         "title": "SetReleaseMembersPayload"
+      },
+      "SubmitAweTaskDecisionPayload": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "title": "Task Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action",
+            "description": "approve, reject, or abstain"
+          },
+          "comment": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Comment"
+          },
+          "attachments_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Attachments Ref"
+          },
+          "artifact_id": {
+            "type": "string",
+            "title": "Artifact Id"
+          },
+          "artifact_type": {
+            "type": "string",
+            "title": "Artifact Type"
+          },
+          "current_stage": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Current Stage"
+          }
+        },
+        "type": "object",
+        "required": [
+          "task_id",
+          "action",
+          "artifact_id",
+          "artifact_type",
+          "current_stage"
+        ],
+        "title": "SubmitAweTaskDecisionPayload",
+        "description": "JWT: approve/reject an AWE task for a SUBMITTED catalogue draft."
+      },
+      "SubmitAweTaskDecisionResponsePayload": {
+        "properties": {
+          "decision": {
+            "title": "Decision"
+          }
+        },
+        "type": "object",
+        "title": "SubmitAweTaskDecisionResponsePayload"
       },
       "SubmitDraftPayload": {
         "properties": {
