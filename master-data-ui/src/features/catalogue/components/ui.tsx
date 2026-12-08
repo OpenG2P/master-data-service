@@ -170,6 +170,7 @@ export function Modal({
     children,
     maxWidth = 600,
     zIndex = "z-60",
+    compact = false,
 }: {
     open: boolean;
     title: string;
@@ -177,6 +178,8 @@ export function Modal({
     children: ReactNode;
     maxWidth?: number;
     zIndex?: string;
+    /** Tighter padding / title for denser dialogs (e.g. Approvals). */
+    compact?: boolean;
 }) {
     const t = useTranslations();
     const titleId = useId();
@@ -204,12 +207,17 @@ export function Modal({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby={titleId}
-                className="relative w-full bg-white rounded-[10px] shadow-lg max-h-[90vh] p-8 border-4 border-[#EABB13]"
+                className={`relative w-full bg-white rounded-[10px] shadow-lg max-h-[90vh] border-4 border-[#EABB13] ${
+                    compact ? "p-5" : "p-8"
+                }`}
                 style={{ maxWidth: `${maxWidth}px` }}
                 onClick={(e) => e.stopPropagation()}
             >
-                <div className="flex items-center justify-between mb-6">
-                    <h2 id={titleId} className="text-[22px] font-bold text-[#ED7C22]">
+                <div className={`flex items-center justify-between ${compact ? "mb-3" : "mb-6"}`}>
+                    <h2
+                        id={titleId}
+                        className={`font-bold text-[#ED7C22] ${compact ? "text-[20px]" : "text-[22px]"}`}
+                    >
                         {title}
                     </h2>
                     <button
@@ -218,10 +226,16 @@ export function Modal({
                         className="text-gray-500 hover:text-gray-800 transition-colors cursor-pointer"
                         aria-label={t("close")}
                     >
-                        <X size={30} />
+                        <X size={compact ? 22 : 30} />
                     </button>
                 </div>
-                <div className="modal-scroll overflow-y-auto max-h-[calc(90vh-130px)] pr-2">{children}</div>
+                <div
+                    className={`modal-scroll overflow-y-auto pr-1 ${
+                        compact ? "max-h-[calc(90vh-100px)]" : "max-h-[calc(90vh-130px)] pr-2"
+                    }`}
+                >
+                    {children}
+                </div>
             </div>
         </div>
     );

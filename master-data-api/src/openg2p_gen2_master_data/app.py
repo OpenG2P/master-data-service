@@ -15,6 +15,7 @@ from sqlalchemy import text
 from .catalogue_sql import catalogue_statements, legacy_alter_statements, schema_marker_statements
 from .controllers import (
     G2PAttributeController,
+    G2PCatalogueAweController,
     G2PCatalogueController,
     G2PGeoController,
     G2PPublicCatalogueController,
@@ -131,6 +132,7 @@ class Initializer(BaseInitializer):
         G2PGeoController().post_init()
         G2PAttributeController().post_init()
         G2PCatalogueController().post_init()
+        G2PCatalogueAweController().post_init()
         G2PSampleController().post_init()
         # Anonymous /public/... (404 unless public_catalogue_enabled).
         G2PPublicCatalogueController().post_init()

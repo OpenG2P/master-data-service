@@ -18,7 +18,12 @@ from openg2p_fastapi_common.service import BaseService
 from sqlalchemy import delete, func, select
 
 from ..config import Settings
-from ..helpers.catalogue_integrations import verify_awe_webhook_signature
+from ..helpers.catalogue_integrations import (
+    AweClientError,
+    CatalogueAweHelper,
+    approval_mode,
+    verify_awe_webhook_signature,
+)
 from ..models import (
     G2PAttribute,
     G2PCatalogueAweEvent,
@@ -30,10 +35,20 @@ from ..models import (
     G2PListVersion,
     VersionStatus,
 )
-from ..schemas.g2p_catalogue import AweWebhookEvent, ChangeEvent, ReleaseInfo, ReleaseMember
+from ..schemas.g2p_catalogue import (
+    AweWebhookEvent,
+    ChangeEvent,
+    ListAweTasksResponsePayload,
+    ReleaseInfo,
+    ReleaseMember,
+    SubmitAweTaskDecisionPayload,
+    SubmitAweTaskDecisionResponsePayload,
+)
 from .catalogue_common import Actor, CatalogueError, CatalogueUnitOfWork, utcnow
 from .g2p_catalogue_geo_service import GEO_ARTIFACT, GEO_SUBJECT, G2PCatalogueGeoService
 from .g2p_catalogue_list_service import LIST_ARTIFACT, G2PCatalogueListService
+
+_AWE_ARTIFACTS = frozenset({LIST_ARTIFACT, GEO_ARTIFACT})
 
 _config = Settings.get_config()
 _logger = logging.getLogger(_config.logging_default_logger_name)
@@ -335,13 +350,141 @@ class G2PCatalogueFeedService(BaseService):
 
 
 class G2PCatalogueAweCallbackService(BaseService):
-    """Applies AWE terminal decisions: request_approved -> publish, rejected/cancelled -> REJECTED.
+    """AWE integration for the catalogue: HMAC callback + thin JWT task helpers.
 
-    Authenticated by the HMAC signature (no JWT), idempotent on event_id.
+    - ``handle``: server-to-server webhook (``/catalogue/awe/callback``).
+    - ``list_tasks_for_request`` / ``submit_task_decision``: UI-facing forwards to
+      AWE (``/catalogue/awe/list_tasks_for_request``, ``…/submit_task_decision``).
     """
 
     def __init__(self, name: str = "") -> None:
         super().__init__(name)
+
+    @staticmethod
+    def _require_awe_token(actor: Actor) -> str:
+        if approval_mode() != "awe":
+            raise CatalogueError("G2P-CAT-409", "AWE endpoints are only available when approval_mode is awe")
+        if not actor.token:
+            raise CatalogueError("G2P-CAT-403", "a bearer token is required to call AWE")
+        return actor.token
+
+    @staticmethod
+    def _wrap_awe(exc: AweClientError) -> CatalogueError:
+        if exc.status_code == 400:
+            code = "G2P-CAT-400"
+        elif exc.status_code == 403:
+            code = "G2P-CAT-403"
+        elif exc.status_code == 404:
+            code = "G2P-CAT-404"
+        elif exc.status_code in (409, 422):
+            code = "G2P-CAT-409"
+        else:
+            code = "G2P-CAT-502"
+        return CatalogueError(code, f"AWE request failed: {exc.message}")
+
+    async def list_tasks_for_request(self, request_id: str, actor: Actor) -> ListAweTasksResponsePayload:
+        token = self._require_awe_token(actor)
+        if not (request_id or "").strip():
+            raise CatalogueError("G2P-CAT-400", "request_id is required")
+        async with get_async_session_maker()() as session:
+            # Any catalogue version that recorded this request (SUBMITTED or later
+            # PUBLISHED/REJECTED) may list its stages — decisions still require SUBMITTED.
+            list_hit = (
+                await session.execute(
+                    select(G2PListVersion.list_id).where(G2PListVersion.approval_ref == request_id).limit(1)
+                )
+            ).first()
+            geo_hit = None
+            if not list_hit:
+                geo_hit = (
+                    await session.execute(
+                        select(G2PGeoVersion.version_no)
+                        .where(G2PGeoVersion.approval_ref == request_id)
+                        .limit(1)
+                    )
+                ).first()
+            if not list_hit and not geo_hit:
+                raise CatalogueError(
+                    "G2P-CAT-404",
+                    f"no catalogue version with approval request {request_id}",
+                )
+        try:
+            raw = await CatalogueAweHelper.get_component().list_tasks_for_request(
+                token, request_id=request_id
+            )
+        except AweClientError as exc:
+            raise self._wrap_awe(exc) from exc
+        return ListAweTasksResponsePayload(
+            items=raw.get("items") or [],
+            total=int(raw.get("total") or 0),
+            page=int(raw.get("page") or 1),
+            page_size=int(raw.get("page_size") or 100),
+            pages=int(raw.get("pages") or 1),
+        )
+
+    async def submit_task_decision(
+        self, payload: SubmitAweTaskDecisionPayload, actor: Actor
+    ) -> SubmitAweTaskDecisionResponsePayload:
+        token = self._require_awe_token(actor)
+        if payload.artifact_type not in _AWE_ARTIFACTS:
+            raise CatalogueError("G2P-CAT-400", f"unsupported artifact_type {payload.artifact_type}")
+
+        subject, sep, version = payload.artifact_id.rpartition(":")
+        if not sep or not subject or not version:
+            raise CatalogueError("G2P-CAT-400", f"invalid artifact_id {payload.artifact_id!r}")
+        try:
+            version_no = int(version)
+        except ValueError as exc:
+            raise CatalogueError("G2P-CAT-400", f"invalid artifact_id {payload.artifact_id!r}") from exc
+        if payload.artifact_type == GEO_ARTIFACT and subject != GEO_SUBJECT:
+            raise CatalogueError(
+                "G2P-CAT-400",
+                f"geo artifact_id subject must be {GEO_SUBJECT!r}, got {subject!r}",
+            )
+
+        async with get_async_session_maker()() as session:
+            if payload.artifact_type == LIST_ARTIFACT:
+                row = (
+                    await session.execute(
+                        select(G2PListVersion.approval_ref, G2PListVersion.status).where(
+                            G2PListVersion.list_id == subject,
+                            G2PListVersion.version_no == version_no,
+                        )
+                    )
+                ).one_or_none()
+            else:
+                row = (
+                    await session.execute(
+                        select(G2PGeoVersion.approval_ref, G2PGeoVersion.status).where(
+                            G2PGeoVersion.version_no == version_no,
+                        )
+                    )
+                ).one_or_none()
+        if row is None:
+            raise CatalogueError(
+                "G2P-CAT-404", f"artifact {payload.artifact_type}/{payload.artifact_id} not found"
+            )
+        if row.status != VersionStatus.SUBMITTED:
+            raise CatalogueError("G2P-CAT-409", f"version is {row.status}, not SUBMITTED — cannot decide")
+        if not row.approval_ref:
+            raise CatalogueError(
+                "G2P-CAT-409",
+                f"no AWE request for artifact {payload.artifact_type}/{payload.artifact_id}",
+            )
+
+        try:
+            decision = await CatalogueAweHelper.get_component().submit_decision(
+                token,
+                payload.task_id,
+                action=payload.action,
+                comment=payload.comment,
+                attachments_ref=payload.attachments_ref,
+            )
+        except ValueError as exc:
+            raise CatalogueError("G2P-CAT-400", str(exc)) from exc
+        except AweClientError as exc:
+            raise self._wrap_awe(exc) from exc
+        return SubmitAweTaskDecisionResponsePayload(decision=decision)
 
     async def handle(
         self,
