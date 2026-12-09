@@ -15,6 +15,11 @@ from iam_core.user_auth.middleware import (
     ResolvePermissionMiddleware,
     ValidateAndRefreshTokenMiddleware,
 )
+from iam_core.user_auth.helpers.data_policy_role_helper import (
+    AGC_ROLE_PREFIX,
+    AGT_ROLE_PREFIX,
+    DP_ROLE_PREFIX,
+)
 from iam_core.user_auth.middleware.data_policy import DataPolicyMiddleware
 
 # Safe / docs paths and any install-time seed callers that skip browser CSRF.
@@ -78,16 +83,23 @@ app = initializer.return_app()
 
 # Middleware order (last added = outermost on inbound):
 # CSRF -> ValidateAndRefresh -> ResolvePermission -> DataPolicy -> app
+# Staff DP_ roles stay on the staff client. AGC_ / AGT_ roles are issued on
+# agent-app. Do not pin client_id or the agent roles are dropped.
 app.add_middleware(
     DataPolicyMiddleware,
     iam_api_url=_config.auth_provider_api_url,
+    role_prefix=DP_ROLE_PREFIX,
+    role_prefixes=(DP_ROLE_PREFIX, AGC_ROLE_PREFIX, AGT_ROLE_PREFIX),
 )
 app.add_middleware(
     ResolvePermissionMiddleware,
     client_id=_config.keycloak_client_id,
     allow_by_default=True,
 )
-app.add_middleware(ValidateAndRefreshTokenMiddleware)
+app.add_middleware(
+    ValidateAndRefreshTokenMiddleware,
+    application_types=["staff", "agent"],
+)
 app.add_middleware(
     CsrfMiddleware,
     enabled=_config.csrf_enabled,
