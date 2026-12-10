@@ -43,6 +43,11 @@ global:
   redisInstallationName: 'commons-redis'
   # Double-submit CSRF on state-changing master-data-api requests.
   csrfEnabled: true
+  # Empty keeps the cookie host-only. Set to .example.org when the UI and API
+  # are on different hosts under one parent domain.
+  authCookieDomain: ""
+  authVerifySsl: true
+  authTransactionStoreBackend: redis
 
 postgres-init:
   enabled: true
@@ -213,6 +218,9 @@ masterDataAPI:
     MASTER_DATA_API_AUTH_OIDC_CLIENT_ID: staff-portal
     MASTER_DATA_API_AUTH_PROVIDER_API_URL: '{{ tpl .Values.global.authProviderApiUrl $ }}'
     MASTER_DATA_API_AUTH_REDIS_URL: 'redis://{{ tpl .Values.global.redisInstallationName $ }}-master:6379/0'
+    MASTER_DATA_API_AUTH_TRANSACTION_STORE_BACKEND: '{{ .Values.global.authTransactionStoreBackend }}'
+    MASTER_DATA_API_AUTH_COOKIE_DOMAIN: '{{ .Values.global.authCookieDomain }}'
+    MASTER_DATA_API_AUTH_VERIFY_SSL: '{{ .Values.global.authVerifySsl }}'
     # Same idle window as the Keycloak staff realm ssoSessionIdleTimeout.
     MASTER_DATA_API_AUTH_REFRESH_TOKEN_TTL_SECONDS: "1800"
     MASTER_DATA_API_AUTH_COOKIE_MAX_AGE: "1800"
