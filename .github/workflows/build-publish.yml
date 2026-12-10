@@ -40,7 +40,7 @@ jobs:
               {
                 "arg": "IAM_CORE_REF",
                 "repo": "https://github.com/openg2p/iam",
-                "ref": "1.4"
+                "ref": "develop"
               }
             ]
           },
