@@ -17,6 +17,27 @@ questions:
   label: Master Data Console Hostname
   group: General
 
+# No defaults on the two image fields: the form shows the chart's own values, so
+# an install that leaves them untouched keeps the tag CI pinned at publish time.
+- variable: masterDataUi.image.repository
+  description: >-
+    Image of the Master Data console. Keep openg2p/master-data-ui for the
+    standard console, or give a customised one built from a
+    catalogue-customisations repository (see UI Customisations in the Master
+    Data Service docs).
+  type: string
+  label: Master Data Console Image
+  group: General
+
+- variable: masterDataUi.image.tag
+  description: >-
+    Tag of the Master Data console image. Keep this chart's tag for the standard
+    console; for a customised one, use a build made from the same catalogue
+    version as this chart's API.
+  type: string
+  label: Master Data Console Image Tag
+  group: General
+
 
 # Master Data DB
 - variable: global.postgresqlHost
