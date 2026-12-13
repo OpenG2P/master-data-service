@@ -3,10 +3,10 @@ FROM python:3.12.11-alpine3.22
 # External OpenG2P library ref (not part of this repo). Override via build-arg /
 # workflow input. The master-data code is installed from the LOCAL in-repo
 # source, so the image always reflects the current branch.
-ARG FASTAPI_COMMON_REF=develop
+ARG FASTAPI_COMMON_REF=1.4.0
 # iam-core follows IAM develop, as CI pins it. IAM develop (the 1.5 line) asks
 # for permissions per client; an iam-core from the 1.4 line gets none from it.
-ARG IAM_CORE_REF=develop
+ARG IAM_CORE_REF=1.5.0
 
 RUN apk add --no-cache --virtual .build-deps gcc libc-dev linux-headers make \
  && apk add --no-cache bash git gettext libpq-dev libmagic

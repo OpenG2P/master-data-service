@@ -35,12 +35,12 @@ jobs:
               {
                 "arg": "FASTAPI_COMMON_REF",
                 "repo": "https://github.com/openg2p/openg2p-fastapi-common",
-                "ref": "develop"
+                "ref": "1.4.0^{}"
               },
               {
                 "arg": "IAM_CORE_REF",
                 "repo": "https://github.com/openg2p/iam",
-                "ref": "develop"
+                "ref": "1.5.0^{}"
               }
             ]
           },
@@ -52,7 +52,7 @@ jobs:
               {
                 "arg": "OPENG2P_DATA_BRANCH",
                 "repo": "https://github.com/openg2p/openg2p-data",
-                "ref": "develop"
+                "ref": "1.0.0^{}"
               }
             ]
           },

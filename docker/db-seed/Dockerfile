@@ -19,7 +19,7 @@ ARG OPENG2P_DATA_REPO=https://github.com/openg2p/openg2p-data.git
 # Tracks the matching line of openg2p-data, mirroring the registry db-seed
 # image. Release builds should pass a tag or commit SHA — the fetch+checkout
 # below takes either, whereas `git clone -b` would accept only a branch name.
-ARG OPENG2P_DATA_BRANCH=develop
+ARG OPENG2P_DATA_BRANCH=1.0.0
 
 ENV OPENG2P_DATA_DIR=/openg2p-data \
     PYTHONUNBUFFERED=1
