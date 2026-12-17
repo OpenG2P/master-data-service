@@ -70,6 +70,8 @@ spec:
               value: {{ printf "https://%s" (tpl .Values.global.masterDataUiHostname $) | quote }}
             - name: APP_DESCRIPTION
               value: {{ tpl (.Values.iamRegister.applicationDescription | default "OpenG2P Master Data") $ | quote }}
+            - name: APPLICATION_TYPE
+              value: {{ .Values.iamRegister.applicationType | default "" | quote }}
             - name: TOKEN_MAX_ATTEMPTS
               value: {{ .Values.iamRegister.tokenMaxAttempts | default 30 | quote }}
             - name: REGISTER_MAX_ATTEMPTS
@@ -81,6 +83,7 @@ spec:
               echo "Building registration payload for ${APP_MNEMONIC} -> ${APP_URL}"
               sed -e "s|__APPLICATION_MNEMONIC__|${APP_MNEMONIC}|g" \
                   -e "s|__APPLICATION_URL__|${APP_URL}|g" \
+                  -e "s|__APPLICATION_TYPE__|${APPLICATION_TYPE}|g" \
                   -e "s|__APPLICATION_DESCRIPTION__|${APP_DESCRIPTION}|g" \
                   /payload/payload.json > /tmp/body.json
 
