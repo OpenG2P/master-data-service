@@ -9,6 +9,7 @@ _config = Settings.get_config()
 from openg2p_gen2_master_data.app import Initializer
 from openg2p_fastapi_common.ping import PingInitializer
 
+from iam_core.models.enum import UserType
 from iam_core.user_auth.app import Initializer as IAMInitializer
 from iam_core.user_auth.middleware import (
     CsrfMiddleware,
@@ -98,7 +99,11 @@ app.add_middleware(
 )
 app.add_middleware(
     ValidateAndRefreshTokenMiddleware,
-    application_types=["staff", "agent"],
+    user_types=[
+        UserType.staff.value,
+        UserType.agent.value,
+        UserType.bene.value,
+    ],
 )
 app.add_middleware(
     CsrfMiddleware,

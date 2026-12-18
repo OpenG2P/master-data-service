@@ -119,6 +119,9 @@ iamRegister:
   # Rancher may skip hooks. The Job name carries the release revision either way.
   runAsHook: true
   applicationDescription: "OpenG2P Master Data"
+  # Product stored on the IAM application. Not a registry.
+  # Registry, SPA-Registry, IB-Registry, Domain-Registry, PBMS, or Bridge.
+  applicationType: ""
   image:
     repository: curlimages/curl
     tag: "8.11.1"
@@ -215,7 +218,7 @@ masterDataAPI:
     MASTER_DATA_API_OPENAPI_ROOT_PATH: '{{ .Values.openapiRootPath }}'
     # Auth / CSRF (iam-core fields inherited on master-data Settings).
     MASTER_DATA_API_KEYCLOAK_CLIENT_ID: '{{ tpl .Values.global.authClientId $ }}'
-    MASTER_DATA_API_AUTH_OIDC_CLIENT_ID: staff-portal
+    MASTER_DATA_API_AUTH_OIDC_CLIENT_ID: openg2p-iam-staff
     MASTER_DATA_API_AUTH_PROVIDER_API_URL: '{{ tpl .Values.global.authProviderApiUrl $ }}'
     MASTER_DATA_API_AUTH_REDIS_URL: 'redis://{{ tpl .Values.global.redisInstallationName $ }}-master:6379/0'
     MASTER_DATA_API_AUTH_TRANSACTION_STORE_BACKEND: '{{ .Values.global.authTransactionStoreBackend }}'
@@ -256,11 +259,11 @@ masterDataAPI:
       secretKeyRef:
         name: '{{ tpl .Values.global.masterDataDBSecret $ }}'
         key: '{{ tpl .Values.global.masterDataDBUserPasswordKey $ }}'
-    # staff-portal client secret for iam-core token refresh. Optional so the
+    # IAM staff login client secret for iam-core token refresh. Optional so the
     # chart installs before keycloak-init has created the Secret.
     MASTER_DATA_API_AUTH_OIDC_CLIENT_SECRET:
       secretKeyRef:
-        name: staff-portal
+        name: openg2p-iam-staff
         key: client_secret
         optional: true
     # Optional: the API still starts (boundary upload / streaming disabled, AWE
