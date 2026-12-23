@@ -51,7 +51,7 @@ endpoint needs a Keycloak access token; writes also need a permission.
     db_dbname: str = "master_data"
 
     # Keycloak client / staff-portal application mnemonic for MASTER_DATA_ADMIN.
-    keycloak_client_id: str | None = "master-data"
+    keycloak_client_id: str | None = "master-data-staff"
 
     # Cache settings. The legacy read endpoints (/attributes/get_*, /geo/get_*)
     # are cached in memory PER WORKER for this long. After a publish (or a
