@@ -76,7 +76,7 @@ def main():
          "Master Data: publish a geography version"),
     ]
     role = env.get("AWE_APPROVER_ROLE", "MASTER_DATA_APPROVER")
-    client = env.get("AWE_APPROVER_CLIENT", "master-data")
+    client = env.get("AWE_APPROVER_CLIENT", "master-data-staff")
     conn = _connect_when_ready(env)
     with conn, conn.cursor() as cur:
         for key, artifact, name in policies:

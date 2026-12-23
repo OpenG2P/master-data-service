@@ -26,12 +26,12 @@ global:
   # IAM (JWT validation + DP_ role -> permission resolution). Consumed by
   # master-data Settings (MASTER_DATA_API_*); override per environment.
   # Must match the Keycloak client / staff-portal application mnemonic
-  # (master-data) that carries MASTER_DATA_ADMIN for CRUD.
-  authClientId: master-data
+  # (master-data-staff) that carries MASTER_DATA_ADMIN for CRUD.
+  authClientId: master-data-staff
   # K8s Secret holding the OIDC client password (same name as clientId when
   # provisioned by keycloak-init). Used by the iam-register Job for
   # client_credentials against Keycloak.
-  authClientSecret: master-data
+  authClientSecret: master-data-staff
   authClientSecretKey: client_secret
   keycloakBaseUrl: 'https://keycloak.{{ .Release.Namespace }}.openg2p.org'
   keycloakRealm: staff
@@ -69,7 +69,7 @@ postgres-init:
 # role in the shared `staff` realm (same pattern as AWE / registry).
 #
 # Creates:
-#   * confidential client `global.authClientId` (default: master-data) with
+#   * confidential client `global.authClientId` (default: master-data-staff) with
 #     service accounts enabled (needed by iam-register client_credentials)
 #   * client role MASTER_DATA_ADMIN
 #   * K8s Secret named after the clientId with key `client_secret`
@@ -508,8 +508,8 @@ masterDataUi:
     BACKEND_URL: 'http://commons-services-master-data-api'
     DEFAULT_LOCALE: "en"
     IAM_URL: '{{ tpl .Values.iamPublicUrl $ }}'
-    LOGIN_PROVIDER_ID: "1"
-    APPLICATION_MNEMONIC: "master-data"
+    LOGIN_PROVIDER_ID: "openg2p-iam-staff"
+    APPLICATION_MNEMONIC: "master-data-staff"
     COOKIE_DOMAIN: '.{{ .Release.Namespace }}.openg2p.org'
     NODE_ENV: production
 
